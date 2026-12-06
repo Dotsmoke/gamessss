@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0B2118">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>SQUAD. — Player Selection Board</title>
+<style>
+:root{
+  --pitch:#123D2A; --forest:#0B2118; --green:#39D98A; --white:#F4F6F0;
+  --grey:#89958D; --card:#172D23; --line:rgba(244,246,240,.09);
+  --radius:6px;
+  --font:"Manrope","Inter","DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{
+  font-family:var(--font);background:var(--forest);color:var(--white);
+  min-height:100vh;min-height:100dvh;overflow-x:hidden;
+  padding-bottom:calc(24px + env(safe-area-inset-bottom));
+  touch-action:manipulation;-webkit-user-select:none;user-select:none;
+}
+textarea,input{-webkit-user-select:text;user-select:text}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+
+/* pitch detail */
+.pitch-bg{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.55}
+.pitch-bg::before{content:"";position:absolute;left:50%;top:-140px;width:420px;height:420px;margin-left:-210px;border:1px solid var(--line);border-radius:50%}
+.pitch-bg::after{content:"";position:absolute;left:0;right:0;top:70px;height:1px;background:var(--line)}
+.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:0 14px}
+
+/* reveal */
+.reveal-top{display:flex;width:100%;height:46px;margin-top:calc(10px + env(safe-area-inset-top));border-radius:var(--radius);
+  background:var(--green);color:var(--forest);font-weight:800;font-size:13px;letter-spacing:.2em;align-items:center;justify-content:center;gap:9px;
+  transition:transform .15s}
+.reveal-top:active{transform:scale(.98)}
+.reveal-top svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.reveal-sheet{text-align:center;max-width:360px}
+.reveal-sheet .lbl{font-size:10px;letter-spacing:.22em;color:var(--green);font-weight:800}
+.reveal-sheet .rph{position:relative;margin:14px auto 0;width:100%;max-width:260px;aspect-ratio:3/4;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);background:var(--pitch)}
+.reveal-sheet .rph img{width:100%;height:100%;object-fit:cover;display:block;animation:rev .5s cubic-bezier(.2,.8,.3,1)}
+@keyframes rev{from{opacity:0;transform:scale(1.06)}}
+.reveal-sheet .rfb{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:56px;font-weight:800;background:repeating-linear-gradient(0deg,var(--pitch) 0 22px,#154530 22px 44px)}
+.reveal-sheet .rph.missing img{display:none}
+.reveal-sheet .rph.missing .rfb{display:flex}
+.reveal-sheet .rname{font-size:20px;font-weight:800;margin-top:12px}
+.reveal-sheet .btn{width:100%;flex:none;margin-top:14px}
+
+/* header */
+header{padding:14px 0 14px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.logo{width:38px;height:38px;flex:none}
+.brand{flex:1;min-width:0}
+.brand h1{font-size:20px;font-weight:800;letter-spacing:.04em;line-height:1}
+.brand p{font-size:9.5px;letter-spacing:.22em;color:var(--grey);margin-top:5px;font-weight:600}
+.status{display:flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);font-size:11px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.status:active{transform:scale(.97)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--grey);flex:none}
+.status[data-s="connected"] .dot{background:var(--green);box-shadow:0 0 0 0 rgba(57,217,138,.5);animation:pulse 2s infinite}
+.status[data-s="connecting"] .dot{background:#E3B341;animation:blink 1s infinite}
+.status[data-s="disconnected"] .dot{background:#E5584F}
+@keyframes pulse{70%{box-shadow:0 0 0 7px rgba(57,217,138,0)}100%{box-shadow:0 0 0 0 rgba(57,217,138,0)}}
+@keyframes blink{50%{opacity:.3}}
+.pcount{display:none;font-size:11px;color:var(--grey);font-weight:600;letter-spacing:.06em}
+
+/* intro */
+.intro{padding:22px 0 14px}
+.intro h2{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.intro p{color:var(--grey);font-size:13.5px;margin-top:5px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:11px 12px}
+.stat span{display:block;font-size:9.5px;letter-spacing:.16em;color:var(--grey);font-weight:700}
+.stat b{display:block;font-size:24px;font-weight:800;margin-top:3px;font-variant-numeric:tabular-nums;line-height:1.1}
+.stat.avail b{color:var(--green)}
+.stat.sel b{color:var(--grey)}
+
+/* grid */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;cursor:pointer;
+  transition:transform .25s cubic-bezier(.2,.7,.3,1),border-color .25s,box-shadow .25s;outline:none}
+.card:focus-visible{border-color:var(--green)}
+.card .ph{position:relative;aspect-ratio:3/4;overflow:hidden;background:var(--pitch)}
+.card img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;
+  transition:filter .45s ease,transform .5s cubic-bezier(.2,.7,.3,1),opacity .45s ease;-webkit-user-drag:none}
+.card .fallback{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+  background:repeating-linear-gradient(0deg,var(--pitch) 0 22px,#154530 22px 44px);color:var(--grey)}
+.card .fallback strong{font-size:30px;font-weight:800;color:var(--white);opacity:.85}
+.card .fallback small{font-size:9px;letter-spacing:.14em;font-weight:700}
+.card.missing img{display:none}
+.card.missing .fallback{display:flex;transition:filter .45s ease,opacity .45s ease}
+.meta{display:flex;align-items:center;gap:6px;padding:8px 8px 9px}
+.meta .name{flex:1;min-width:0;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:color .35s}
+.meta .st{width:7px;height:7px;border-radius:50%;background:var(--green);flex:none;transition:background .35s}
+.badge{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--forest);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;opacity:0;transform:scale(.4);transition:opacity .25s,transform .3s cubic-bezier(.3,1.6,.5,1)}
+.badge svg{width:12px;height:12px;stroke:var(--white);fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.card.selected img,.card.selected .fallback{filter:grayscale(100%);opacity:.62}
+.card.selected{border-color:rgba(137,149,141,.28)}
+.card.selected .name{color:var(--grey)}
+.card.selected .st{background:var(--grey)}
+.card.selected .badge{opacity:1;transform:scale(1)}
+.card.pop{animation:pop .32s cubic-bezier(.3,1.4,.5,1)}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(.955)}100%{transform:scale(1)}}
+.card:active{transform:scale(.97)}
+@media (hover:hover){
+  .card:hover{transform:translateY(-4px);border-color:rgba(57,217,138,.45);box-shadow:0 10px 24px rgba(0,0,0,.35)}
+  .card:hover img{transform:scale(1.06)}
+}
+
+/* action bar */
+.bar{position:-webkit-sticky;position:sticky;top:0;z-index:20;background:rgba(11,33,24,.96);border-bottom:1px solid var(--line);
+  margin:0 -14px 12px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.bar .in{display:flex;gap:8px}
+@media (min-width:760px){.bar{margin:0 -28px 14px;padding-left:28px;padding-right:28px}}
+.btn{flex:1;height:46px;border-radius:var(--radius);font-weight:700;font-size:13px;letter-spacing:.06em;display:flex;align-items:center;justify-content:center;gap:8px;
+  border:1px solid var(--line);background:var(--card);transition:transform .15s,background .2s,border-color .2s}
+.btn:active{transform:scale(.97)}
+.btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.btn.primary{background:var(--green);color:var(--forest);border-color:var(--green)}
+.btn.danger{color:#F08A84}
+.btn:disabled{opacity:.45}
+
+footer{padding:26px 0 8px;text-align:center;color:var(--grey);font-size:10px;letter-spacing:.18em;font-weight:700}
+footer small{display:block;margin-top:6px;letter-spacing:.08em;font-weight:500;font-size:10.5px;opacity:.8}
+
+/* sheets & dialogs */
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(5,14,10,.72);display:none;align-items:flex-end;justify-content:center;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.overlay.open{display:flex;animation:fade .2s}
+@keyframes fade{from{opacity:0}}
+.sheet{width:100%;max-width:520px;max-height:92dvh;max-height:92vh;overflow-y:auto;background:var(--pitch);border:1px solid var(--line);border-bottom:0;
+  border-radius:12px 12px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom));animation:up .28s cubic-bezier(.2,.8,.3,1)}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet h3{font-size:18px;font-weight:800}
+.sheet .sub{color:var(--grey);font-size:12.5px;margin-top:4px;line-height:1.5}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:16px 0 14px;background:var(--forest);padding:4px;border-radius:var(--radius)}
+.tab{height:38px;border-radius:4px;font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--grey)}
+.tab.on{background:var(--card);color:var(--white);box-shadow:inset 0 0 0 1px var(--line)}
+.step{margin-top:14px}
+.step label{display:block;font-size:10px;letter-spacing:.16em;color:var(--grey);font-weight:700;margin-bottom:7px}
+.step label i{font-style:normal;color:var(--green);margin-right:6px}
+textarea{width:100%;height:86px;resize:none;background:var(--forest);border:1px solid var(--line);border-radius:var(--radius);color:var(--white);
+  font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:10px;word-break:break-all;outline:none}
+textarea:focus{border-color:var(--green)}
+.row{display:flex;gap:8px;margin-top:8px}
+.row .btn{height:42px;font-size:12px}
+.hide{display:none!important}
+.note{margin-top:14px;padding:10px 12px;border-left:2px solid var(--green);background:rgba(11,33,24,.6);font-size:11.5px;color:var(--grey);line-height:1.55}
+.msg{margin-top:10px;font-size:12px;color:#F08A84;min-height:0}
+.msg.ok{color:var(--green)}
+.close{position:absolute;right:12px;top:10px}
+.sheet{position:relative}
+.xbtn{position:absolute;right:10px;top:10px;width:34px;height:34px;color:var(--grey);font-size:22px;line-height:1}
+.confirm{align-items:center;padding:20px}
+.confirm .sheet{border-radius:10px;border-bottom:1px solid var(--line);padding:20px;max-width:340px}
+
+@media (min-width:480px){.grid{grid-template-columns:repeat(4,1fr);gap:10px}}
+@media (min-width:760px){
+  .wrap{padding:0 28px}
+  .grid{grid-template-columns:repeat(4,1fr);gap:14px}
+  .intro{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:34px 0 20px}
+  .stats{margin-top:0;min-width:360px}
+  .pcount{display:block}
+  .overlay{align-items:center}
+  .sheet{border-radius:12px;border-bottom:1px solid var(--line)}
+}
+@media (min-width:1000px){.grid{grid-template-columns:repeat(6,1fr)}}
+@media (max-width:340px){.grid{grid-template-columns:repeat(2,1fr)}.brand p{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="pitch-bg"></div>
+
+<div class="wrap">
+  <button class="reveal-top" id="revealBtn"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>REVEAL</button>
+  <header>
+    <svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="18" fill="none" stroke="#39D98A" stroke-width="2"/>
+      <polygon points="20,11 28,17 25,26.5 15,26.5 12,17" fill="#39D98A"/>
+      <path d="M20 11V3M28 17l8-3M25 26.5l5.5 7M15 26.5L9.5 33.5M12 17l-8-3" stroke="#39D98A" stroke-width="1.6" fill="none"/>
+    </svg>
+    <div class="brand"><h1>SQUAD.</h1><p>PLAYER SELECTION BOARD</p></div>
+    <span class="pcount" id="pcount"></span>
+    <button class="status" id="statusBtn" data-s="solo" aria-label="Connection settings"><span class="dot"></span><span id="statusTxt">Solo</span></button>
+  </header>
+
+  <section class="intro">
+    <div>
+      <h2>The Player Pool</h2>
+      <p>Select players to mark them unavailable.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><span>TOTAL</span><b id="cTotal">0</b></div>
+      <div class="stat avail"><span>AVAILABLE</span><b id="cAvail">0</b></div>
+      <div class="stat sel"><span>SELECTED</span><b id="cSel">0</b></div>
+    </div>
+  </section>
+
+  <div class="bar"><div class="in">
+    <button class="btn" id="shuffleBtn"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>SHUFFLE</button>
+    <button class="btn danger" id="resetBtn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>RESET ALL</button>
+  </div></div>
+
+  <main class="grid" id="grid"></main>
+
+  <footer>SQUAD. | LOCAL MULTIPLAYER<small>Works without internet · direct device-to-device</small></footer>
+</div>
+
+<!-- connection sheet -->
+<div class="overlay" id="connOv">
+  <div class="sheet" role="dialog" aria-label="Connect devices">
+    <button class="xbtn" id="connClose" aria-label="Close">×</button>
+    <h3>Local Multiplayer</h3>
+    <p class="sub">Connect two devices on the same Wi-Fi or hotspot. No internet needed.</p>
+
+    <div id="connDone" class="hide">
+      <div class="note" style="margin-top:16px"><b style="color:var(--white)" id="connRoleTxt"></b><br>Selections now sync instantly. The host keeps the master copy.</div>
+      <div class="row"><button class="btn danger" id="disconnectBtn">DISCONNECT</button><button class="btn primary" id="doneBtn">BACK TO BOARD</button></div>
+    </div>
+
+    <div id="connSetup">
+      <div class="tabs">
+        <button class="tab on" data-tab="host">CREATE GAME (HOST)</button>
+        <button class="tab" data-tab="join">JOIN GAME</button>
+      </div>
+
+      <div id="tabHost">
+        <div class="step">
+          <label><i>1</i>YOUR GAME CODE</label>
+          <button class="btn primary" id="genHost" style="width:100%;flex:none">GENERATE GAME CODE</button>
+          <div id="hostCodeBox" class="hide">
+            <textarea id="hostCode" readonly></textarea>
+            <div class="row"><button class="btn" id="copyHost">COPY</button><button class="btn" id="shareHost">SHARE</button></div>
+            <p class="sub" style="margin-top:8px">Send this to the other player (WhatsApp, Notes, AirDrop… any chat works offline-to-offline via hotspot if it is already open, or read it over).</p>
+          </div>
+        </div>
+        <div class="step hide" id="hostStep2">
+          <label><i>2</i>PASTE THEIR REPLY CODE</label>
+          <textarea id="hostReply" placeholder="Paste the reply code here"></textarea>
+          <div class="row"><button class="btn primary" id="hostConnect">CONNECT</button></div>
+        </div>
+      </div>
+
+      <div id="tabJoin" class="hide">
+        <div class="step">
+          <label><i>1</i>PASTE THE HOST'S GAME CODE</label>
+          <textarea id="joinCode" placeholder="Paste the host's game code here"></textarea>
+          <div class="row"><button class="btn" id="pasteJoin">PASTE</button><button class="btn primary" id="makeReply">CREATE REPLY</button></div>
+        </div>
+        <div class="step hide" id="joinStep2">
+          <label><i>2</i>SEND THIS REPLY BACK TO THE HOST</label>
+          <textarea id="joinReply" readonly></textarea>
+          <div class="row"><button class="btn" id="copyReply">COPY</button><button class="btn" id="shareReply">SHARE</button></div>
+          <p class="sub" style="margin-top:8px">Waiting for the host to connect…</p>
+        </div>
+      </div>
+
+      <p class="msg" id="connMsg"></p>
+      <div class="note">Both devices must be on the same hotspot / Wi-Fi. Turn on your phone's hotspot, connect the other device to it, then exchange the two codes once. Each code is just text; it never goes through any server.</div>
+      <div class="row"><button class="btn" id="soloBtn">PLAY SOLO FOR NOW</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- reveal -->
+<div class="overlay confirm" id="revOv">
+  <div class="sheet reveal-sheet" role="dialog" aria-label="Revealed player">
+    <div class="lbl">YOUR PLAYER</div>
+    <div class="rph" id="revPh"><img id="revImg" alt=""><div class="rfb" id="revFb"></div></div>
+    <div class="rname" id="revName"></div>
+    <button class="btn primary" id="revClose">HIDE</button>
+  </div>
+</div>
+
+<!-- confirm -->
+<div class="overlay confirm" id="confOv">
+  <div class="sheet" role="alertdialog" aria-label="Confirm reset">
+    <h3>Reset all players?</h3>
+    <p class="sub" id="confTxt">Every player will be restored and available again.</p>
+    <div class="row"><button class="btn" id="confNo">CANCEL</button><button class="btn primary" id="confYes">RESET ALL</button></div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   PLAYERS — edit this array to add / rename players.
+   Put images in:  assets/players/<image>
+   (Add a line like {id:31,name:'New Name',image:'player-31.jpg'})
+   ============================================================ */
+const IMAGE_DIR = 'assets/players/';
+const PLAYERS = [
+  {id:1, name:'Hugo Lloris', image:'player-01.jpg'},
+  {id:2, name:'Courtois', image:'player-02.jpg'},
+  {id:3, name:'Gianluigi Buffon', image:'player-03.jpg'},
+  {id:4, name:'Player 04', image:'player-04.jpg'},
+  {id:5, name:'Ruud Gullit', image:'player-05.jpg'},
+  {id:6, name:'Player 06', image:'player-06.jpg'},
+  {id:7, name:'Xavi Hernández', image:'player-07.jpg'},
+  {id:8, name:'Player 08', image:'player-08.jpg'},
+  {id:9, name:'Player 09', image:'player-09.jpg'},
+  {id:10, name:'Van Dijk', image:'player-10.jpg'},
+  {id:11, name:'Gvardiol', image:'player-11.jpg'},
+  {id:12, name:'Zidane', image:'player-12.jpg'},
+  {id:13, name:'Alessandro Nesta', image:'player-13.jpg'},
+  {id:14, name:'SR', image:'player-14.jpg'},
+  {id:15, name:'Paolo Maldini', image:'player-15.jpg'},
+  {id:16, name:'Ronaldinho', image:'player-16.jpg'},
+  {id:17, name:'Dybala', image:'player-17.jpg'},
+  {id:18, name:'Modric', image:'player-18.jpg'},
+  {id:19, name:'Matthijs de Ligt', image:'player-19.jpg'},
+  {id:20, name:'Olise', image:'player-20.jpg'},
+  {id:21, name:'Player 21', image:'player-21.jpg'},
+  {id:22, name:'Ryan Cherki', image:'player-22.jpg'},
+  {id:23, name:'Raphinha', image:'player-23.jpg'},
+  {id:24, name:'Lamine Yamal', image:'player-24.jpg'},
+  {id:25, name:'Bellingham', image:'player-25.jpg'},
+  {id:26, name:'Player 26', image:'player-26.jpg'},
+  {id:27, name:'Valverde', image:'player-27.jpg'},
+  {id:28, name:'Neymar Jr', image:'player-28.jpg'},
+  {id:29, name:'Messi', image:'player-29.jpg'},
+  {id:30, name:'Cristiano Ronaldo', image:'player-30.jpg'}
+];
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const KEY = 'squad.state.v1';
+const ids = PLAYERS.map(p => p.id);
+const byId = new Map(PLAYERS.map(p => [p.id, p]));
+
+/* ---------- state ---------- */
+let state = loadState();
+
+function cleanState(s){
+  const sel = new Set((s && Array.isArray(s.selected) ? s.selected : []).filter(i => byId.has(i)));
+  let order = (s && Array.isArray(s.order) ? s.order : []).filter(i => byId.has(i));
+  order = [...new Set(order)];
+  ids.forEach(i => { if(!order.includes(i)) order.push(i); });
+  const secret = (s && byId.has(s.secret)) ? s.secret : randomId();
+  return {selected: sel, order, secret};
+}
+function randomId(){ return ids[Math.floor(Math.random()*ids.length)]; }
+function loadState(){
+  try{ return cleanState(JSON.parse(localStorage.getItem(KEY))); }
+  catch(e){ return cleanState(null); }
+}
+function saveState(){
+  try{ localStorage.setItem(KEY, JSON.stringify({selected:[...state.selected], order:state.order, secret:state.secret})); }catch(e){}
+}
+const snapshot = () => ({selected:[...state.selected], order:state.order, secret:state.secret});
+
+/* ---------- UI ---------- */
+const grid = $('grid');
+const cards = new Map();
+
+function buildGrid(){
+  PLAYERS.forEach(p => {
+    const el = document.createElement('div');
+    el.className = 'card'; el.tabIndex = 0; el.setAttribute('role','button');
+    el.dataset.id = p.id;
+    const num = String(p.id).padStart(2,'0');
+    const initials = p.name.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+    el.innerHTML =
+      '<div class="ph"><img alt="" draggable="false" loading="lazy">' +
+      '<div class="fallback"><strong>'+initials+'</strong><small>#'+num+'</small></div>' +
+      '<div class="badge"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div></div>' +
+      '<div class="meta"><span class="name"></span><span class="st"></span></div>';
+    el.querySelector('.name').textContent = p.name;
+    const img = el.querySelector('img');
+    img.alt = p.name;
+    img.onerror = () => el.classList.add('missing');
+    img.src = IMAGE_DIR + p.image;
+    el.addEventListener('click', () => toggle(p.id));
+    el.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(p.id);} });
+    cards.set(p.id, el);
+  });
+  applyOrder(false);
+  applySelection(false);
+  $('cTotal').textContent = PLAYERS.length;
+  $('pcount').textContent = PLAYERS.length + ' PLAYERS';
+}
+
+function applyOrder(animate){
+  const first = animate ? new Map([...cards].map(([i,el]) => [i, el.getBoundingClientRect()])) : null;
+  state.order.forEach(i => grid.appendChild(cards.get(i)));
+  if(first){
+    cards.forEach((el,i) => {
+      const a = first.get(i), b = el.getBoundingClientRect();
+      const dx = a.left-b.left, dy = a.top-b.top;
+      if(!dx && !dy) return;
+      el.style.transition = 'none';
+      el.style.transform = 'translate('+dx+'px,'+dy+'px)';
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        el.style.transition = 'transform .5s cubic-bezier(.2,.8,.3,1)';
+        el.style.transform = '';
+        setTimeout(() => { el.style.transition=''; }, 560);
+      }));
+    });
+  }
+}
+
+function applySelection(animate){
+  cards.forEach((el,i) => {
+    const on = state.selected.has(i);
+    if(el.classList.contains('selected') !== on){
+      el.classList.toggle('selected', on);
+      el.setAttribute('aria-pressed', on);
+      if(animate){ el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+    } else el.setAttribute('aria-pressed', on);
+  });
+  const sel = state.selected.size;
+  tween($('cAvail'), PLAYERS.length - sel);
+  tween($('cSel'), sel);
+}
+
+const tweens = new WeakMap();
+function tween(el, to){
+  const from = parseInt(el.textContent) || 0;
+  if(from === to){ el.textContent = to; return; }
+  const t0 = performance.now(), dur = 300;
+  cancelAnimationFrame(tweens.get(el));
+  (function step(t){
+    const k = Math.min(1,(t-t0)/dur);
+    el.textContent = Math.round(from + (to-from)*(1-Math.pow(1-k,3)));
+    if(k<1) tweens.set(el, requestAnimationFrame(step));
+  })(t0);
+}
+
+/* ---------- reveal ---------- */
+$('revealBtn').onclick = () => {
+  const p = byId.get(state.secret); if(!p) return;
+  const ph = $('revPh'), img = $('revImg');
+  ph.classList.remove('missing');
+  $('revFb').textContent = p.name.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  img.onerror = () => ph.classList.add('missing');
+  img.src = IMAGE_DIR + p.image; img.alt = p.name;
+  $('revName').textContent = p.name;
+  $('revOv').classList.add('open');
+};
+$('revClose').onclick = () => $('revOv').classList.remove('open');
+$('revOv').addEventListener('click', e => { if(e.target.id==='revOv') $('revOv').classList.remove('open'); });
+
+/* ---------- actions ---------- */
+function buzz(){ try{ navigator.vibrate && navigator.vibrate(8); }catch(e){} }
+
+function setSel(id, on, broadcast){
+  if(on) state.selected.add(id); else state.selected.delete(id);
+}
+function toggle(id){
+  const on = !state.selected.has(id);
+  setSel(id, on);
+  buzz(); saveState(); applySelection(true);
+  if(net.role === 'host') sendState();
+  else if(net.role === 'guest') send({t:'set', id, on});
+}
+function doShuffle(){
+  const o = [...state.order];
+  for(let i=o.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [o[i],o[j]]=[o[j],o[i]]; }
+  state.order = o; saveState(); applyOrder(true);
+  if(net.role === 'host') sendState();
+}
+function doReset(){
+  state.selected.clear();
+  let n = randomId(); if(ids.length>1) while(n === state.secret) n = randomId();
+  state.secret = n; /* new game = new secret player */
+  saveState(); applySelection(true);
+  if(net.role === 'host') sendState();
+}
+
+$('shuffleBtn').onclick = () => {
+  buzz();
+  if(net.role === 'guest'){ send({t:'shuffle'}); } else doShuffle();
+};
+$('resetBtn').onclick = () => {
+  $('confTxt').textContent = state.selected.size
+    ? 'All '+state.selected.size+' selected players will be restored'+(net.role?' on both devices.':'.')
+    : 'No players are selected right now.';
+  $('confOv').classList.add('open');
+};
+$('confNo').onclick = () => $('confOv').classList.remove('open');
+$('confYes').onclick = () => {
+  $('confOv').classList.remove('open');
+  if(net.role === 'guest'){ state.selected.clear(); applySelection(true); send({t:'reset'}); }
+  else doReset();
+};
+$('confOv').addEventListener('click', e => { if(e.target.id==='confOv') $('confOv').classList.remove('open'); });
+
+/* ============================================================
+   LOCAL NETWORKING — WebRTC data channel, direct device-to-device.
+   No server, no internet, no STUN. Codes are exchanged once.
+   ============================================================ */
+const net = {role:null, pc:null, dc:null};
+const RTC_CFG = {iceServers:[]};
+
+function setStatus(s, text){
+  const b = $('statusBtn'); b.dataset.s = s; $('statusTxt').textContent = text;
+}
+
+function send(obj){
+  if(net.dc && net.dc.readyState === 'open'){ try{ net.dc.send(JSON.stringify(obj)); }catch(e){} }
+}
+function sendState(){ send({t:'state', ...snapshot()}); }
+
+function onMessage(ev){
+  let m; try{ m = JSON.parse(ev.data); }catch(e){ return; }
+  if(net.role === 'guest'){
+    if(m.t === 'state'){
+      const prevOrder = state.order.join();
+      state = cleanState(m);
+      saveState();
+      applySelection(true);
+      if(prevOrder !== state.order.join()) applyOrder(true);
+    }
+  } else if(net.role === 'host'){
+    if(m.t === 'set' && byId.has(m.id)){ setSel(m.id, !!m.on); saveState(); applySelection(true); sendState(); }
+    else if(m.t === 'reset'){ doReset(); }
+    else if(m.t === 'shuffle'){ doShuffle(); }
+    else if(m.t === 'hello'){ sendState(); }
+  }
+}
+
+function wireChannel(dc){
+  net.dc = dc;
+  dc.onopen = () => {
+    setStatus('connected','Online locally');
+    $('connSetup').classList.add('hide'); $('connDone').classList.remove('hide');
+    $('connRoleTxt').textContent = net.role === 'host' ? 'You are the HOST.' : 'Connected to the host.';
+    if(net.role === 'host') sendState(); else send({t:'hello'});
+    setTimeout(() => $('connOv').classList.remove('open'), 900);
+  };
+  dc.onclose = lost;
+  dc.onerror = lost;
+  dc.onmessage = onMessage;
+}
+function lost(){
+  if(!net.role) return;
+  setStatus('disconnected','Disconnected');
+  $('connDone').classList.add('hide'); $('connSetup').classList.remove('hide');
+  resetSetupUI();
+  const r = net.role;
+  closePeer(); net.role = null;
+  showMsg('Connection lost. Re-connect to sync again — the host\'s latest state is kept.', false);
+  if(r === 'guest') $('tabJoin').classList.remove('hide');
+}
+function closePeer(){
+  try{ net.dc && net.dc.close(); }catch(e){}
+  try{ net.pc && net.pc.close(); }catch(e){}
+  net.dc = null; net.pc = null;
+}
+function newPeer(){
+  closePeer();
+  const pc = new RTCPeerConnection(RTC_CFG);
+  pc.onconnectionstatechange = () => {
+    if(pc !== net.pc) return;
+    if(['failed','closed','disconnected'].includes(pc.connectionState) && net.dc && net.dc.readyState !== 'open' && net.role){
+      if(pc.connectionState === 'failed') { setStatus('disconnected','Disconnected'); showMsg('Could not connect. Make sure both devices are on the same hotspot / Wi-Fi, then try again.', false); }
+    }
+    if(pc.connectionState === 'disconnected' || pc.connectionState === 'failed'){ if(net.dc && net.dc.readyState==='open') lost(); }
+  };
+  net.pc = pc; return pc;
+}
+function waitIce(pc){
+  return new Promise(res => {
+    if(pc.iceGatheringState === 'complete') return res();
+    const done = () => { pc.removeEventListener('icegatheringstatechange', chk); res(); };
+    const chk = () => { if(pc.iceGatheringState === 'complete') done(); };
+    pc.addEventListener('icegatheringstatechange', chk);
+    setTimeout(done, 3500);
+  });
+}
+
+/* code packing (deflate when available, to keep codes short) */
+function b64(bytes){ let s=''; for(let i=0;i<bytes.length;i+=0x8000) s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000)); return btoa(s); }
+function unb64(str){ const s=atob(str); const a=new Uint8Array(s.length); for(let i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; }
+async function pack(desc){
+  const json = JSON.stringify({t:desc.type, s:desc.sdp});
+  if('CompressionStream' in window){
+    try{
+      const st = new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      return 'S1.' + b64(new Uint8Array(await new Response(st).arrayBuffer()));
+    }catch(e){}
+  }
+  return 'S0.' + b64(new TextEncoder().encode(json));
+}
+async function unpack(code){
+  code = code.replace(/\s+/g,'');
+  const v = code.slice(0,3), body = code.slice(3);
+  let bytes = unb64(body), json;
+  if(v === 'S1.'){
+    if(!('DecompressionStream' in window)) throw new Error('This browser cannot read this code. Use an up-to-date browser.');
+    const st = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    json = await new Response(st).text();
+  } else if(v === 'S0.'){ json = new TextDecoder().decode(bytes); }
+  else throw new Error('Invalid code');
+  const o = JSON.parse(json);
+  return {type:o.t, sdp:o.s};
+}
+
+function showMsg(t, ok){ const m=$('connMsg'); m.textContent=t||''; m.className='msg'+(ok?' ok':''); }
+function resetSetupUI(){
+  ['hostCodeBox','hostStep2','joinStep2'].forEach(i => $(i).classList.add('hide'));
+  $('genHost').classList.remove('hide');
+  $('genHost').disabled=false; $('makeReply').disabled=false; $('hostConnect').disabled=false;
+  $('hostCode').value=''; $('hostReply').value=''; $('joinReply').value='';
+}
+
+/* HOST: step 1 */
+$('genHost').onclick = async () => {
+  showMsg('');
+  const btn = $('genHost'); btn.disabled = true; btn.textContent = 'GENERATING…';
+  try{
+    net.role = 'host';
+    const pc = newPeer();
+    wireChannel(pc.createDataChannel('squad'));
+    await pc.setLocalDescription(await pc.createOffer());
+    await waitIce(pc);
+    $('hostCode').value = await pack(pc.localDescription);
+    $('hostCodeBox').classList.remove('hide'); $('hostStep2').classList.remove('hide');
+    btn.classList.add('hide');
+    setStatus('connecting','Waiting…');
+  }catch(e){ showMsg('Could not create a game code: '+e.message, false); net.role=null; }
+  btn.disabled = false; btn.textContent = 'GENERATE GAME CODE';
+};
+/* HOST: step 2 */
+$('hostConnect').onclick = async () => {
+  showMsg('');
+  try{
+    const desc = await unpack($('hostReply').value);
+    if(desc.type !== 'answer') throw new Error('That is not a reply code.');
+    await net.pc.setRemoteDescription(desc);
+    setStatus('connecting','Connecting…');
+    showMsg('Connecting…', true);
+  }catch(e){ showMsg('That reply code does not look right. Paste it again in full.', false); }
+};
+/* JOIN */
+$('makeReply').onclick = async () => {
+  showMsg('');
+  const btn = $('makeReply'); btn.disabled = true;
+  try{
+    const desc = await unpack($('joinCode').value);
+    if(desc.type !== 'offer') throw new Error('not offer');
+    net.role = 'guest';
+    const pc = newPeer();
+    pc.ondatachannel = e => wireChannel(e.channel);
+    await pc.setRemoteDescription(desc);
+    await pc.setLocalDescription(await pc.createAnswer());
+    await waitIce(pc);
+    $('joinReply').value = await pack(pc.localDescription);
+    $('joinStep2').classList.remove('hide');
+    setStatus('connecting','Connecting…');
+  }catch(e){ showMsg('That game code does not look right. Ask the host to send it again.', false); net.role=null; btn.disabled=false; }
+};
+
+/* copy / share / paste */
+async function copyFrom(id){
+  const t = $(id).value; if(!t) return;
+  try{ await navigator.clipboard.writeText(t); }
+  catch(e){ $(id).removeAttribute('readonly'); $(id).select(); document.execCommand('copy'); $(id).setAttribute('readonly',''); }
+  showMsg('Copied to clipboard.', true);
+}
+async function shareFrom(id){
+  const t = $(id).value; if(!t) return;
+  if(navigator.share){ try{ await navigator.share({text:t}); return; }catch(e){ return; } }
+  copyFrom(id);
+}
+$('copyHost').onclick = () => copyFrom('hostCode');
+$('shareHost').onclick = () => shareFrom('hostCode');
+$('copyReply').onclick = () => copyFrom('joinReply');
+$('shareReply').onclick = () => shareFrom('joinReply');
+$('pasteJoin').onclick = async () => {
+  try{ $('joinCode').value = await navigator.clipboard.readText(); }
+  catch(e){ showMsg('Tap the box and paste manually.', false); $('joinCode').focus(); }
+};
+
+/* tabs & sheet */
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x===t));
+  $('tabHost').classList.toggle('hide', t.dataset.tab !== 'host');
+  $('tabJoin').classList.toggle('hide', t.dataset.tab !== 'join');
+  showMsg('');
+});
+const openConn = () => $('connOv').classList.add('open');
+const closeConn = () => $('connOv').classList.remove('open');
+$('statusBtn').onclick = openConn;
+$('connClose').onclick = closeConn; $('soloBtn').onclick = closeConn; $('doneBtn').onclick = closeConn;
+$('connOv').addEventListener('click', e => { if(e.target.id==='connOv') closeConn(); });
+$('disconnectBtn').onclick = () => {
+  net.role = null; closePeer();
+  $('connDone').classList.add('hide'); $('connSetup').classList.remove('hide');
+  resetSetupUI(); setStatus('solo','Solo'); showMsg('');
+};
+
+/* two tabs/devices sharing storage never conflict: storage is per-device;
+   when connected, the host's state always overwrites the guest's. */
+
+/* ---------- init ---------- */
+buildGrid();
+saveState(); /* persists the secret player right away */
+if(!window.RTCPeerConnection){ setStatus('disconnected','Unsupported'); }
+window.addEventListener('load', () => { if(!sessionStorage.getItem('squad.seen')){ sessionStorage.setItem('squad.seen','1'); openConn(); } });
+</script>
+</body>
+</html>
